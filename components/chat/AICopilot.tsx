@@ -1,72 +1,419 @@
 "use client";
 
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { MessageSquare, X, Send, Sparkles, User, Bot } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import {
+  Bot,
+  Check,
+  Copy,
+  Send,
+  Sparkles,
+  Trash2,
+  Wand2,
+  X,
+} from 'lucide-react';
+import toast from 'react-hot-toast';
+import type { CopilotMessage, RoadmapStep } from '@/types';
+import { getDataService } from '@/lib/data';
+import { useAppState } from '@/lib/store/AppStateContext';
+import {
+  sanitizeProfileForCopilot,
+  type SanitizedCopilotContext,
+} from '@/lib/copilot/fallback';
+import { useFocusTrap } from '@/lib/hooks/useFocusTrap';
+import { Badge, Button } from '@/components/ui';
+import { SafeMarkdown } from './SafeMarkdown';
 
-interface Message {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
+const HIDDEN_ROUTES = [
+  '/',
+  '/login',
+  '/signup',
+  '/forgot-password',
+  '/onboarding',
+  '/privacy',
+  '/terms',
+  '/sources',
+];
+
+function getSuggestedPrompts(
+  pathname: string,
+  hasActiveJob: boolean
+): string[] {
+  if (pathname === '/swipe') {
+    return hasActiveJob
+      ? [
+          'Why is this a good match?',
+          'Draft a cover letter for this role',
+          'Interview questions for this job',
+        ]
+      : [
+          'What skills should I focus on?',
+          'How do I raise my match scores?',
+          'Interview practice questions',
+        ];
+  }
+  if (pathname === '/dashboard') {
+    return [
+      'What should I learn next?',
+      'How do I raise my readiness score?',
+      'Practice interview questions for my target role',
+    ];
+  }
+  if (pathname === '/profile') {
+    return [
+      'Improve my headline',
+      'Rewrite my bio for target roles',
+      'Which missing skills should I learn next?',
+    ];
+  }
+  if (pathname === '/matches' || pathname === '/saved') {
+    return hasActiveJob
+      ? [
+          'Why is this a good match?',
+          'Draft a cover letter for this role',
+          'Interview questions for this job',
+        ]
+      : [
+          'What should I learn next?',
+          'Draft a follow-up message for my application',
+          'Give me 4 technical interview questions',
+        ];
+  }
+  return [
+    'What should I learn next?',
+    'Improve my headline',
+    'Give me interview practice questions',
+  ];
 }
 
 export function AICopilot() {
+  const pathname = usePathname();
+  const { profile, roadmap, activeJobContext, replaceRoadmap } = useAppState();
+  const prefersReducedMotion = useReducedMotion();
+
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
-  
-  // Initial mock messages to show off the UI
-  const [messages, setMessages] = useState<Message[]>([
-    { 
-      id: '1', 
-      role: 'assistant', 
-      content: 'Hi! I am your SwipeHire Mentor. Want to brainstorm some fresh mini-project ideas we can build from scratch, or need help understanding a specific tech skill?' 
-    }
-  ]);
+  const [messages, setMessages] = useState<CopilotMessage[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [streaming, setStreaming] = useState(false);
+  const [generatingRoadmap, setGeneratingRoadmap] = useState(false);
+  const [demoMode, setDemoMode] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const handleSend = () => {
-    if (!input.trim()) return;
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
 
-    // Add user message
-    const newUserMsg: Message = { id: Date.now().toString(), role: 'user', content: input };
-    setMessages(prev => [...prev, newUserMsg]);
+  useFocusTrap(isOpen, panelRef);
+
+  const isHidden = HIDDEN_ROUTES.includes(pathname);
+
+  const buildContextPayload = useCallback((): SanitizedCopilotContext => {
+    const done = roadmap.filter((s) => s.status === 'done').length;
+    const inProgress = roadmap.filter(
+      (s) => s.status === 'in-progress'
+    ).length;
+
+    return {
+      page: pathname,
+      profile: sanitizeProfileForCopilot(profile),
+      activeJob: activeJobContext
+        ? {
+            id: activeJobContext.job.id,
+            title: activeJobContext.job.title,
+            company: activeJobContext.job.company,
+            location: activeJobContext.job.location,
+            workMode: activeJobContext.job.workMode,
+            experienceLevel: activeJobContext.job.experienceLevel,
+            requiredSkills: activeJobContext.job.requiredSkills.slice(0, 15),
+            descriptionSnippet: activeJobContext.job.description.slice(0, 600),
+          }
+        : null,
+      matchResult: activeJobContext?.matchResult ?? null,
+      roadmapSummary: {
+        total: roadmap.length,
+        done,
+        inProgress,
+        nextSteps: roadmap
+          .filter((s) => s.status !== 'done')
+          .slice(0, 6)
+          .map((s) => ({
+            title: s.title,
+            relatedSkill: s.relatedSkill,
+            status: s.status,
+          })),
+      },
+    };
+  }, [pathname, profile, roadmap, activeJobContext]);
+
+  // Reload persisted chat history when panel opens
+  useEffect(() => {
+    if (!isOpen || isHidden) return;
+    let active = true;
+    setLoadingHistory(true);
+    void getDataService()
+      .getCopilotMessages()
+      .then((history) => {
+        if (!active) return;
+        if (history.length > 0) {
+          setMessages(history);
+        } else {
+          setMessages([
+            {
+              id: 'welcome',
+              role: 'assistant',
+              content:
+                'Hi! I am your **SwipeHire AI Copilot**. Ask me why a role fits, how to close skill gaps, or have me generate your personalized roadmap.',
+              createdAt: new Date().toISOString(),
+            },
+          ]);
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingHistory(false);
+      });
+
+    setTimeout(() => inputRef.current?.focus(), 120);
+    return () => {
+      active = false;
+    };
+  }, [isOpen, isHidden]);
+
+  // Escape closes panel
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen]);
+
+  // Scroll to bottom on new messages
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, streaming]);
+
+  const suggestedPrompts = useMemo(
+    () => getSuggestedPrompts(pathname, Boolean(activeJobContext)),
+    [pathname, activeJobContext]
+  );
+
+  if (isHidden) {
+    return null;
+  }
+
+  const sendPrompt = async (promptText: string) => {
+    const clean = promptText.trim();
+    if (!clean || streaming || generatingRoadmap) return;
+
+    const service = getDataService();
+    const userMsg: CopilotMessage = {
+      id: `u-${Date.now()}`,
+      role: 'user',
+      content: clean,
+      createdAt: new Date().toISOString(),
+      context: {
+        page: pathname,
+        jobId: activeJobContext?.job.id,
+        jobTitle: activeJobContext?.job.title,
+      },
+    };
+
+    const assistantId = `a-${Date.now() + 1}`;
+    const placeholderAssistant: CopilotMessage = {
+      id: assistantId,
+      role: 'assistant',
+      content: '',
+      createdAt: new Date().toISOString(),
+    };
+
+    const recentHistory = messages
+      .filter((m) => m.id !== 'welcome' && m.content.trim().length > 0)
+      .slice(-8)
+      .map((m) => ({ role: m.role, content: m.content }));
+
+    setMessages((prev) => [...prev, userMsg, placeholderAssistant]);
     setInput('');
+    setStreaming(true);
 
-    // Simulate AI typing delay (Placeholder until we connect Gemini API)
-    setTimeout(() => {
-      const aiResponse: Message = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: 'I can definitely help with that! Once we connect my brain to the Gemini API, I will be able to generate a step-by-step roadmap for you.'
+    void service.saveCopilotMessage({
+      role: 'user',
+      content: clean,
+      context: userMsg.context,
+    });
+
+    try {
+      const response = await fetch('/api/copilot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'chat',
+          message: clean,
+          history: recentHistory,
+          context: buildContextPayload(),
+        }),
+      });
+
+      const modeHeader = response.headers.get('X-Copilot-Mode');
+      if (modeHeader === 'demo') {
+        setDemoMode(true);
+      } else if (modeHeader === 'live') {
+        setDemoMode(false);
+      }
+
+      if (!response.ok || !response.body) {
+        const errPayload = (await response.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        throw new Error(errPayload.error || 'Copilot request failed.');
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let accumulated = '';
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (value) {
+          accumulated += decoder.decode(value, { stream: true });
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId ? { ...m, content: accumulated } : m
+            )
+          );
+        }
+      }
+
+      if (accumulated.trim()) {
+        void service.saveCopilotMessage({
+          role: 'assistant',
+          content: accumulated,
+          context: userMsg.context,
+        });
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to reach AI Copilot.';
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantId
+            ? { ...m, content: `Sorry, I ran into an issue: ${msg}` }
+            : m
+        )
+      );
+      toast.error(msg);
+    } finally {
+      setStreaming(false);
+    }
+  };
+
+  const handleGenerateRoadmap = async () => {
+    if (streaming || generatingRoadmap) return;
+    setGeneratingRoadmap(true);
+
+    try {
+      const response = await fetch('/api/copilot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'generate-roadmap',
+          message: `Create a personalized roadmap for ${profile.targetRoles[0] || 'my target roles'}.`,
+          history: [],
+          context: buildContextPayload(),
+        }),
+      });
+
+      const data = (await response.json()) as {
+        steps?: RoadmapStep[];
+        mode?: 'live' | 'demo';
+        error?: string;
       };
-      setMessages(prev => [...prev, aiResponse]);
-    }, 1000);
+
+      if (!response.ok || !data.steps) {
+        throw new Error(data.error || 'Could not generate roadmap.');
+      }
+
+      if (data.mode === 'demo') setDemoMode(true);
+      else setDemoMode(false);
+
+      await replaceRoadmap(data.steps);
+      toast.success(`Saved ${data.steps.length} roadmap steps to your Dashboard!`);
+
+      const summaryText = `I generated and saved **${data.steps.length} personalized roadmap steps** for you:\n\n${data.steps
+        .map((s, idx) => `${idx + 1}. **${s.title}** (~${s.estimatedWeeks}w · ${s.relatedSkill})`)
+        .join('\n')}`;
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `roadmap-${Date.now()}`,
+          role: 'assistant',
+          content: summaryText,
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+
+      void getDataService().saveCopilotMessage({
+        role: 'assistant',
+        content: summaryText,
+        context: { page: pathname },
+      });
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to generate roadmap.';
+      toast.error(msg);
+    } finally {
+      setGeneratingRoadmap(false);
+    }
+  };
+
+  const handleClearChat = async () => {
+    await getDataService().clearCopilotMessages();
+    setMessages([
+      {
+        id: 'welcome',
+        role: 'assistant',
+        content:
+          'Chat cleared! Ask me anything about your matches, profile, or roadmap.',
+        createdAt: new Date().toISOString(),
+      },
+    ]);
+    toast('Copilot history cleared');
+  };
+
+  const handleCopy = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 1500);
+    } catch {
+      toast.error('Copy failed');
+    }
   };
 
   return (
     <>
-      {/* Floating Action Button (Draggable) */}
-      <motion.button
-        // 1. Enables dragging in all directions
-        drag 
-        // 2. Adds a slight boundary so the user can't throw it completely off the screen
-        dragConstraints={{ top: -600, left: -1000, right: 0, bottom: 0 }} 
-        // 3. Gives it a "bouncy" feel when they let go near an edge
-        dragElastic={0.2}
-        // 4. Makes it feel physical when grabbed
-        whileDrag={{ scale: 1.1, cursor: "grabbing" }}
-        
-        onClick={() => setIsOpen(true)}
-        className={`fixed bottom-6 right-6 md:bottom-10 md:right-10 z-[150] p-4 bg-primary text-white rounded-full shadow-[0_0_20px_rgba(var(--primary),0.5)] transition-colors flex items-center justify-center cursor-grab ${isOpen ? 'hidden' : 'flex'}`}
-      >
-        <Sparkles className="w-6 h-6" pointerEvents="none" />
-      </motion.button>
+      {/* Floating Copilot Trigger */}
+      {!isOpen && (
+        <Button
+          variant="primary"
+          onClick={() => setIsOpen(true)}
+          aria-label="Open AI Copilot"
+          className="fixed bottom-20 right-4 md:bottom-8 md:right-8 z-[140] w-14 h-14 rounded-full px-0 shadow-glow"
+          icon={<Sparkles className="w-6 h-6" />}
+        />
+      )}
 
-      {/* Slide-out Drawer */}
+      {/* Drawer / Side Panel */}
       <AnimatePresence>
         {isOpen && (
           <>
-            {/* Dark overlay for mobile (clicking it closes the drawer) */}
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -74,81 +421,206 @@ export function AICopilot() {
               className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[190] md:hidden"
             />
 
-            {/* The actual chat panel */}
-            <motion.div
-              initial={{ x: '100%', opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: '100%', opacity: 0 }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed top-0 right-0 bottom-0 w-full md:w-[400px] bg-[#0c0e14] border-l border-slate-800 shadow-2xl z-[200] flex flex-col"
+            <motion.aside
+              ref={panelRef}
+              initial={prefersReducedMotion ? { opacity: 0 } : { x: '100%' }}
+              animate={prefersReducedMotion ? { opacity: 1 } : { x: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { x: '100%' }}
+              transition={{ type: 'spring', damping: 28, stiffness: 260 }}
+              role="dialog"
+              aria-modal="true"
+              aria-label="SwipeHire AI Copilot"
+              className="fixed top-0 right-0 bottom-0 w-full md:w-[420px] bg-background border-l border-border shadow-2xl z-[200] flex flex-col"
             >
               {/* Header */}
-              <div className="flex justify-between items-center p-4 border-b border-slate-800 bg-slate-900/50">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center">
-                    <Bot className="w-4 h-4 text-primary" />
+              <div className="flex justify-between items-center p-4 border-b border-border bg-surface">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
+                    <Bot className="w-4 h-4 text-indigo-400" />
                   </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-white tracking-tight">SwipeHire Mentor</h3>
-                    <p className="text-[10px] text-primary uppercase tracking-wider font-semibold">Powered by AI</p>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-bold text-text-primary truncate">
+                        SwipeHire Copilot
+                      </h3>
+                      {demoMode && (
+                        <Badge variant="warning" size="sm">
+                          Demo mode
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-text-muted truncate">
+                      {activeJobContext
+                        ? `Context: ${activeJobContext.job.title}`
+                        : `Page: ${pathname}`}
+                    </p>
                   </div>
                 </div>
-                <button 
-                  onClick={() => setIsOpen(false)}
-                  className="p-2 text-gray-400 hover:text-white hover:bg-slate-800 rounded-full transition-colors"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => void handleClearChat()}
+                    aria-label="Clear chat history"
+                    title="Clear chat"
+                    className="rounded-full w-8 h-8 px-0"
+                    icon={<Trash2 className="w-4 h-4 text-text-muted" />}
+                  />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setIsOpen(false)}
+                    aria-label="Close AI Copilot"
+                    className="rounded-full w-8 h-8 px-0"
+                    icon={<X className="w-5 h-5" />}
+                  />
+                </div>
               </div>
 
-              {/* Chat Messages Area */}
+              {/* Suggested Prompts & Generate Roadmap Action */}
+              <div className="px-4 py-3 border-b border-border/60 bg-surface/40 space-y-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {suggestedPrompts.map((prompt) => (
+                    <Button
+                      key={prompt}
+                      variant="outline"
+                      size="sm"
+                      disabled={streaming || generatingRoadmap}
+                      onClick={() => void sendPrompt(prompt)}
+                      className="h-7 px-2.5 text-[11px] rounded-full"
+                    >
+                      {prompt}
+                    </Button>
+                  ))}
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    isLoading={generatingRoadmap}
+                    disabled={streaming}
+                    onClick={() => void handleGenerateRoadmap()}
+                    icon={<Wand2 className="w-3 h-3 text-indigo-400" />}
+                    className="h-7 px-2.5 text-[11px] rounded-full"
+                  >
+                    Generate AI Roadmap
+                  </Button>
+                </div>
+              </div>
+
+              {/* Messages */}
               <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                {messages.map((msg) => (
-                  <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                    <div className="flex gap-2 max-w-[85%]">
-                      {msg.role === 'assistant' && (
-                        <div className="w-6 h-6 rounded-full bg-slate-800 flex items-center justify-center shrink-0 mt-1">
-                          <Sparkles className="w-3 h-3 text-primary" />
+                {loadingHistory ? (
+                  <p className="text-xs text-text-muted text-center py-8">
+                    Loading conversation...
+                  </p>
+                ) : (
+                  messages.map((msg) => {
+                    const isUser = msg.role === 'user';
+                    const isEmptyStreaming =
+                      !isUser && streaming && msg.content.length === 0;
+                    return (
+                      <div
+                        key={msg.id}
+                        className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
+                      >
+                        <div className="flex gap-2 max-w-[88%]">
+                          {!isUser && (
+                            <div className="w-6 h-6 rounded-full bg-surface-elevated flex items-center justify-center shrink-0 mt-1">
+                              <Sparkles className="w-3 h-3 text-indigo-400" />
+                            </div>
+                          )}
+
+                          <div
+                            className={`group relative p-3 rounded-2xl text-sm ${
+                              isUser
+                                ? 'bg-primary text-white rounded-tr-sm'
+                                : 'bg-surface border border-border text-text-secondary rounded-tl-sm'
+                            }`}
+                          >
+                            {isEmptyStreaming ? (
+                              <span
+                                className="inline-flex items-center gap-1 text-xs text-text-muted animate-pulse"
+                                aria-live="polite"
+                              >
+                                Thinking...
+                              </span>
+                            ) : isUser ? (
+                              <p className="leading-relaxed whitespace-pre-wrap">
+                                {msg.content}
+                              </p>
+                            ) : (
+                              <>
+                                <SafeMarkdown content={msg.content} />
+                                {msg.content.trim() && (
+                                  <div className="mt-2 pt-1.5 border-t border-border/50 flex justify-end">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void handleCopy(msg.id, msg.content)
+                                      }
+                                      aria-label="Copy reply"
+                                      className="inline-flex items-center gap-1 text-[11px] text-text-muted hover:text-text-primary transition-colors"
+                                    >
+                                      {copiedId === msg.id ? (
+                                        <>
+                                          <Check className="w-3 h-3 text-emerald-400" />
+                                          Copied
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Copy className="w-3 h-3" />
+                                          Copy
+                                        </>
+                                      )}
+                                    </button>
+                                  </div>
+                                )}
+                              </>
+                            )}
+                          </div>
                         </div>
-                      )}
-                      
-                      <div className={`p-3 rounded-2xl text-sm leading-relaxed ${
-                        msg.role === 'user' 
-                          ? 'bg-primary text-white rounded-tr-sm' 
-                          : 'bg-slate-900/80 border border-slate-800 text-gray-300 rounded-tl-sm'
-                      }`}>
-                        {msg.content}
                       </div>
-                    </div>
-                  </div>
-                ))}
+                    );
+                  })
+                )}
+                <div ref={messagesEndRef} />
               </div>
 
-              {/* Input Area */}
-              <div className="p-4 border-t border-slate-800 bg-[#0c0e14]">
-                <div className="relative flex items-center">
+              {/* Input */}
+              <div className="p-4 border-t border-border bg-background">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void sendPrompt(input);
+                  }}
+                  className="relative flex items-center"
+                >
                   <input
+                    ref={inputRef}
                     type="text"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-                    placeholder="Ask about a project or skill..."
-                    className="w-full bg-slate-900 border border-slate-700 text-white text-sm rounded-full pl-4 pr-12 py-3 focus:outline-none focus:border-primary transition-colors"
+                    placeholder="Ask about a match, cover letter, or skill..."
+                    aria-label="Ask SwipeHire AI Copilot"
+                    disabled={streaming}
+                    className="w-full bg-surface border border-border text-text-primary text-sm rounded-full pl-4 pr-12 py-3 focus:outline-none focus:border-primary transition-colors"
                   />
-                  <button 
-                    onClick={handleSend}
-                    disabled={!input.trim()}
-                    className="absolute right-1.5 p-2 bg-primary text-white rounded-full disabled:opacity-50 disabled:bg-slate-700 hover:bg-primary/80 transition-colors"
-                  >
-                    <Send className="w-4 h-4 -ml-0.5" />
-                  </button>
-                </div>
-                <p className="text-center text-[10px] text-gray-600 mt-2">
-                  AI can make mistakes. Consider verifying important information.
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    disabled={!input.trim() || streaming}
+                    isLoading={streaming}
+                    aria-label="Send message"
+                    className="absolute right-1.5 rounded-full w-9 h-9 px-0"
+                    icon={<Send className="w-4 h-4 -ml-0.5" />}
+                  />
+                </form>
+                <p className="text-center text-[10px] text-text-muted mt-2">
+                  Press Esc to close. Private contact info is never sent to AI.
                 </p>
               </div>
-
-            </motion.div>
+            </motion.aside>
           </>
         )}
       </AnimatePresence>

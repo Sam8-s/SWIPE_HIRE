@@ -1,144 +1,219 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { X, Heart, Zap, RotateCcw } from 'lucide-react';
-import toast from 'react-hot-toast';
-import { Job } from '@/types/job';
+import { Bookmark, Heart, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
+import type { Job, MatchScoreResult, SwipeAction } from '@/types';
+import { Button, EmptyState, ProgressBar } from '@/components/ui';
 import { SwipeCard } from './SwipeCard';
-import { Button } from '@/components/ui/Button';
 
-interface CardStackProps {
-  jobs: Job[];
-  onSwipeRight: (job: Job) => void;
-  onSwipeUp: () => void;
+export interface ScoredDeckItem {
+  job: Job;
+  matchResult: MatchScoreResult;
 }
 
-export function CardStack({ jobs, onSwipeRight, onSwipeUp }: CardStackProps) {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [history, setHistory] = useState<number[]>([]);
-  const [exitDirection, setExitDirection] = useState<'left' | 'right' | 'up' | null>(null);
+export interface CardStackProps {
+  items: ScoredDeckItem[];
+  totalCount: number;
+  swipedCount: number;
+  canUndo: boolean;
+  keyboardDisabled?: boolean;
+  onSwipe: (
+    job: Job,
+    action: SwipeAction,
+    matchResult: MatchScoreResult
+  ) => void;
+  onUndo: () => void;
+  onReset: () => void;
+  onAdjustFilters?: () => void;
+}
 
-  // Take the next 3 cards to show the depth effect
-  const visibleCards = jobs.slice(currentIndex, currentIndex + 3);
-  const isFinished = currentIndex >= jobs.length;
+export function CardStack({
+  items,
+  totalCount,
+  swipedCount,
+  canUndo,
+  keyboardDisabled = false,
+  onSwipe,
+  onUndo,
+  onReset,
+  onAdjustFilters,
+}: CardStackProps) {
+  const [exitDirection, setExitDirection] = useState<
+    'left' | 'right' | 'up' | null
+  >(null);
 
-  const handleSwipe = (direction: 'left' | 'right' | 'up') => {
-    const currentJob = jobs[currentIndex];
-    
-    // Save history for undo (keep last 5)
-    setHistory(prev => [...prev, currentIndex].slice(-5));
-    setExitDirection(direction);
+  const visibleCards = items.slice(0, 3);
+  const topItem = items[0];
 
-    // Process actions based on direction
-    if (direction === 'right') {
-      onSwipeRight(currentJob);
-    } else if (direction === 'up') {
-      onSwipeUp();
-    } else {
-      // Left swipe - just skip
-    }
+  const triggerSwipe = useCallback(
+    (direction: 'left' | 'right' | 'up') => {
+      if (!topItem || exitDirection) return;
+      setExitDirection(direction);
+      const action: SwipeAction =
+        direction === 'right' ? 'like' : direction === 'up' ? 'save' : 'pass';
+      setTimeout(() => {
+        onSwipe(topItem.job, action, topItem.matchResult);
+        setExitDirection(null);
+      }, 160);
+    },
+    [topItem, exitDirection, onSwipe]
+  );
 
-    // Move to next card (timeout allows exit animation to trigger)
-    setTimeout(() => {
-      setCurrentIndex(prev => prev + 1);
-      setExitDirection(null);
-    }, 50);
-  };
+  // Keyboard support: Left=Pass, Right=Like, Up=Save, Backspace/Z=Undo
+  useEffect(() => {
+    if (keyboardDisabled) return;
 
-  const handleUndo = () => {
-    if (history.length === 0) {
-      toast("Nothing to undo", { icon: 'ℹ️' });
-      return;
-    }
-    const previousIndex = history[history.length - 1];
-    setHistory(prev => prev.slice(0, -1));
-    setCurrentIndex(previousIndex);
-  };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
 
-  if (isFinished) {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        triggerSwipe('left');
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        triggerSwipe('right');
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        triggerSwipe('up');
+      } else if (
+        e.key === 'Backspace' ||
+        e.key.toLowerCase() === 'z'
+      ) {
+        if (canUndo) {
+          e.preventDefault();
+          onUndo();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [keyboardDisabled, triggerSwipe, canUndo, onUndo]);
+
+  if (items.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-[540px] text-center px-6">
-        <div className="w-20 h-20 bg-surface-elevated rounded-full flex items-center justify-center mb-6">
-          <Heart className="w-10 h-10 text-gray-500" />
-        </div>
-        <h2 className="text-2xl font-bold text-white mb-2">You're all caught up!</h2>
-        <p className="text-gray-400 mb-8">You've swiped through all available jobs for now. Check back later for new matches.</p>
-        <Button onClick={() => setCurrentIndex(0)} variant="outline">Start Over</Button>
+      <div className="w-full max-w-md mx-auto py-8">
+        <EmptyState
+          icon={<Heart className="w-8 h-8 text-indigo-400" />}
+          title="You're all caught up!"
+          description="You've reviewed every matching role in your current deck. Reset your swipes or adjust filters to explore more."
+          actionLabel="Reset Deck"
+          onAction={onReset}
+        />
+        {onAdjustFilters && (
+          <div className="mt-4 flex justify-center">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onAdjustFilters}
+              icon={<SlidersHorizontal className="w-4 h-4" />}
+            >
+              Adjust Filters
+            </Button>
+          </div>
+        )}
       </div>
     );
   }
 
   return (
-    <div className="w-full flex flex-col h-full max-w-md mx-auto">
-      
-      {/* Top Progress Bar */}
-      <div className="px-4 mb-4 flex justify-between items-center">
-        <span className="text-xs font-semibold text-gray-500 tracking-wider">
-          {currentIndex + 1} OF {jobs.length}
+    <div className="w-full flex flex-col max-w-md mx-auto">
+      {/* Progress indicator */}
+      <div className="mb-3 flex items-center gap-3 px-1">
+        <span className="text-xs font-semibold text-text-muted tracking-wider shrink-0">
+          {items.length} LEFT
         </span>
-        <div className="flex gap-1 h-1 flex-1 ml-4 bg-surface-elevated rounded-full overflow-hidden">
-          <div 
-            className="bg-primary h-full transition-all duration-300"
-            style={{ width: `${(currentIndex / jobs.length) * 100}%` }}
-          />
-        </div>
+        <ProgressBar
+          value={swipedCount}
+          max={Math.max(totalCount, 1)}
+          variant="primary"
+          className="flex-1"
+        />
       </div>
 
-      {/* Card Deck Area - FIXED: Added z-40 so it stays above the buttons */}
-      <div className="relative z-40 flex-1 w-full flex items-center justify-center px-4">
+      {/* Fixed-height Card Deck (no layout shift) */}
+      <div className="relative z-30 w-full h-[500px] sm:h-[540px]">
         <AnimatePresence mode="popLayout">
-          {visibleCards.map((job, idx) => {
-            const isTop = idx === 0;
-            // Provide a mock match score between 60 and 95 for frontend demo purposes
-            const mockScore = 60 + (job.title.length % 35); 
-            
-            return (
-              <SwipeCard
-                key={job.id}
-                job={job}
-                index={idx}
-                isTop={isTop}
-                matchScore={mockScore}
-                exitDirection={isTop ? exitDirection : null}
-                onSwipe={handleSwipe}
-              />
-            );
-          }).reverse() /* Reverse so index 0 is on top of the DOM */}
+          {visibleCards
+            .map((item, idx) => {
+              const isTop = idx === 0;
+              return (
+                <SwipeCard
+                  key={item.job.id}
+                  job={item.job}
+                  matchResult={item.matchResult}
+                  index={idx}
+                  isTop={isTop}
+                  exitDirection={isTop ? exitDirection : null}
+                  onSwipe={(dir) => {
+                    const action: SwipeAction =
+                      dir === 'right'
+                        ? 'like'
+                        : dir === 'up'
+                          ? 'save'
+                          : 'pass';
+                    onSwipe(item.job, action, item.matchResult);
+                  }}
+                />
+              );
+            })
+            .reverse()}
         </AnimatePresence>
       </div>
 
-      {/* Action Buttons Bar - FIXED: Added relative z-0 so it stays behind the modal */}
-      <div className="relative z-0 flex justify-evenly items-center py-6 px-4 pb-8">
-        <button 
-          onClick={handleUndo}
-          disabled={history.length === 0}
-          className="w-12 h-12 rounded-full bg-surface-elevated flex items-center justify-center text-yellow-500 shadow-lg active:scale-95 transition-transform disabled:opacity-30"
-        >
-          <RotateCcw className="w-5 h-5" />
-        </button>
-        
-        <button 
-          onClick={() => handleSwipe('left')}
-          className="w-16 h-16 rounded-full bg-surface-elevated flex items-center justify-center text-accent-red shadow-lg border border-accent-red/20 active:scale-95 transition-transform"
-        >
-          <X className="w-8 h-8 stroke-[3]" />
-        </button>
-        
-        <button 
-          onClick={() => handleSwipe('up')}
-          className="w-12 h-12 rounded-full bg-surface-elevated flex items-center justify-center text-primary shadow-lg active:scale-95 transition-transform"
-        >
-          <Zap className="w-5 h-5 fill-current" />
-        </button>
-        
-        <button 
-          onClick={() => handleSwipe('right')}
-          className="w-16 h-16 rounded-full bg-surface-elevated flex items-center justify-center text-accent-green shadow-lg border border-accent-green/20 active:scale-95 transition-transform"
-        >
-          <Heart className="w-8 h-8 fill-current" />
-        </button>
+      {/* Action Buttons Bar */}
+      <div className="relative z-10 flex justify-evenly items-center pt-5 pb-2">
+        <Button
+          variant="secondary"
+          onClick={onUndo}
+          disabled={!canUndo}
+          aria-label="Undo last swipe (Z)"
+          title="Undo (Z)"
+          className="w-12 h-12 rounded-full px-0 text-amber-400"
+          icon={<RotateCcw className="w-5 h-5" />}
+        />
+
+        <Button
+          variant="danger"
+          onClick={() => triggerSwipe('left')}
+          aria-label="Pass job (Left Arrow)"
+          title="Pass (Left Arrow)"
+          className="w-15 h-15 w-14 h-14 rounded-full px-0"
+          icon={<X className="w-7 h-7 stroke-[2.5]" />}
+        />
+
+        <Button
+          variant="secondary"
+          onClick={() => triggerSwipe('up')}
+          aria-label="Save job (Up Arrow)"
+          title="Save (Up Arrow)"
+          className="w-12 h-12 rounded-full px-0 text-indigo-400"
+          icon={<Bookmark className="w-5 h-5" />}
+        />
+
+        <Button
+          variant="primary"
+          onClick={() => triggerSwipe('right')}
+          aria-label="Like job (Right Arrow)"
+          title="Like (Right Arrow)"
+          className="w-14 h-14 rounded-full px-0 bg-emerald-600 hover:bg-emerald-500"
+          icon={<Heart className="w-7 h-7 fill-current" />}
+        />
       </div>
+
+      <p className="text-center text-[11px] text-text-muted mt-1 hidden sm:block">
+        Shortcuts: ← Pass · ↑ Save · → Like · Z Undo
+      </p>
     </div>
   );
 }

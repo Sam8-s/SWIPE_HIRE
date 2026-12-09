@@ -1,242 +1,1207 @@
-import { Job, SavedJob } from '@/types/job';
-import { UserProfile } from '@/types/user';
-import { RoadmapItem } from '@/types/roadmap';
-import { SkillGapAnalysis } from '@/types/analysis';
+import {
+  Job,
+  Match,
+  ReadinessReport,
+  RoadmapStep,
+  SavedJob,
+  UserProfile,
+} from '../types';
 
-export const MOCK_USER: UserProfile = {
-  id: 'usr_001',
-  name: 'Samyuktha',
-  email: 'samyuktha@example.com',
-  currentSituation: 'Student',
-  currentRole: 'AI & ML Undergraduate',
-  yearsExperience: 1,
-  education: 'B.Tech CSE (AI & ML), JNTUH',
-  skills: ['JavaScript', 'React', 'Python', 'Tailwind CSS', 'Git', 'HTML', 'CSS'],
-  targetRoles: ['Full Stack Engineer', 'AI/ML Engineer', 'Frontend Developer'],
-  preferredLocation: 'remote',
-  salaryMin: 60000,
-  salaryMax: 120000,
-  profileStrength: 85,
-};
+const SEED_PROFILES: UserProfile[] = [
+  {
+    id: 'usr_001',
+    name: 'Samyuktha',
+    email: 'samyuktha@example.com',
+    headline: 'AI & ML Undergraduate · Full Stack Builder',
+    bio: 'Computer Science (AI & ML) undergraduate building modern full-stack web apps and applied AI products.',
+    location: 'Hyderabad, India',
+    currentSituation: 'Student',
+    yearsExperience: 1,
+    education: [
+      {
+        id: 'edu-1',
+        institution: 'JNTUH',
+        degree: 'B.Tech CSE (AI & ML)',
+        field: 'Computer Science & Artificial Intelligence',
+        startYear: '2022',
+        endYear: '2026',
+        current: true,
+      },
+    ],
+    experience: [
+      {
+        id: 'exp-1',
+        company: 'SwipeHire Labs',
+        title: 'Full Stack Engineering Intern',
+        location: 'Remote',
+        startDate: '2025-05',
+        endDate: '2025-08',
+        description:
+          'Built Next.js interfaces and integrated REST and AI workflows.',
+      },
+    ],
+    skills: [
+      { name: 'JavaScript', level: 'advanced' },
+      { name: 'React', level: 'advanced' },
+      { name: 'Python', level: 'advanced' },
+      { name: 'Tailwind CSS', level: 'intermediate' },
+      { name: 'Git', level: 'intermediate' },
+      { name: 'HTML', level: 'advanced' },
+      { name: 'CSS', level: 'advanced' },
+    ],
+    targetRoles: [
+      'Full Stack Engineer',
+      'AI/ML Engineer',
+      'Frontend Developer',
+    ],
+    preferredWorkMode: 'remote',
+    expectedSalary: { min: 60000, max: 120000, currency: 'USD' },
+    links: {
+      github: 'https://github.com/Sam8-s',
+    },
+    onboardingComplete: true,
+    profileStrength: 85,
+  },
+  {
+    id: 'usr_002',
+    name: 'Aarav Sharma',
+    email: 'aarav.sharma@example.com',
+    headline: 'Backend & Cloud Infrastructure Engineer',
+    bio: 'Mid-level backend engineer specializing in distributed Node.js/Go services, PostgreSQL tuning, and Kubernetes.',
+    location: 'Bengaluru, India',
+    currentSituation: 'Employed',
+    yearsExperience: 4,
+    education: [
+      {
+        id: 'edu-2',
+        institution: 'NIT Surathkal',
+        degree: 'B.Tech Information Technology',
+        field: 'Information Technology',
+        startYear: '2018',
+        endYear: '2022',
+      },
+    ],
+    experience: [
+      {
+        id: 'exp-2',
+        company: 'FinStack Cloud',
+        title: 'Backend Software Engineer',
+        location: 'Bengaluru, India',
+        startDate: '2022-07',
+        current: true,
+        description:
+          'Designed event-driven microservices in Go and Node.js handling 15k RPS.',
+      },
+    ],
+    skills: [
+      { name: 'Node.js', level: 'expert' },
+      { name: 'Go', level: 'advanced' },
+      { name: 'TypeScript', level: 'advanced' },
+      { name: 'PostgreSQL', level: 'expert' },
+      { name: 'Docker', level: 'advanced' },
+      { name: 'Kubernetes', level: 'intermediate' },
+      { name: 'AWS', level: 'advanced' },
+      { name: 'Redis', level: 'advanced' },
+    ],
+    targetRoles: ['Backend Engineer', 'DevOps Engineer', 'Platform Engineer'],
+    preferredWorkMode: 'hybrid',
+    expectedSalary: { min: 110000, max: 165000, currency: 'USD' },
+    links: {
+      github: 'https://github.com/aarav-dev',
+      linkedin: 'https://linkedin.com/in/aarav-dev',
+    },
+    onboardingComplete: true,
+    profileStrength: 92,
+  },
+  {
+    id: 'usr_003',
+    name: 'Maya Lin',
+    email: 'maya.lin@example.com',
+    headline: 'Senior Product Designer & Design Engineer',
+    bio: 'Crafting accessible design systems and interactive prototypes across web and mobile.',
+    location: 'San Francisco, CA',
+    currentSituation: 'Job Seeking',
+    yearsExperience: 6,
+    education: [
+      {
+        id: 'edu-3',
+        institution: 'RISD',
+        degree: 'BFA Industrial & Digital Design',
+        field: 'Interaction Design',
+        startYear: '2016',
+        endYear: '2020',
+      },
+    ],
+    experience: [
+      {
+        id: 'exp-3',
+        company: 'CraftFlow',
+        title: 'Senior Product Designer',
+        location: 'San Francisco, CA',
+        startDate: '2021-03',
+        endDate: '2026-09',
+        description:
+          'Led end-to-end UX and built a multi-brand Figma + React token system.',
+      },
+    ],
+    skills: [
+      { name: 'Figma', level: 'expert' },
+      { name: 'Design Systems', level: 'expert' },
+      { name: 'User Research', level: 'advanced' },
+      { name: 'Prototyping', level: 'expert' },
+      { name: 'React', level: 'intermediate' },
+      { name: 'Tailwind CSS', level: 'advanced' },
+      { name: 'Accessibility', level: 'advanced' },
+    ],
+    targetRoles: ['Product Designer', 'UX Designer', 'Design Engineer'],
+    preferredWorkMode: 'remote',
+    expectedSalary: { min: 135000, max: 185000, currency: 'USD' },
+    links: {
+      portfolio: 'https://mayalin.design',
+      linkedin: 'https://linkedin.com/in/mayalin',
+    },
+    onboardingComplete: true,
+    profileStrength: 94,
+  },
+];
 
-export const MOCK_JOBS: Job[] = [
+const SEED_JOBS: Job[] = [
   {
     id: 'job-001',
     title: 'Junior Full Stack Engineer',
     company: 'Vercel',
-    location: 'San Francisco, CA (Remote)',
-    locationType: 'remote',
-    salaryRange: '$80,000 - $110,000',
+    location: 'San Francisco, CA',
+    workMode: 'remote',
+    employmentType: 'full-time',
+    salaryMin: 80000,
+    salaryMax: 110000,
+    currency: 'USD',
     experienceLevel: 'junior',
     requiredSkills: ['Next.js', 'React', 'TypeScript', 'Node.js', 'PostgreSQL'],
-    description: 'Help us build the future of the web with Next.js and frontend infrastructure.',
+    niceToHaveSkills: ['Tailwind CSS', 'Edge Functions'],
+    description:
+      'Help us build the future of the web with Next.js and frontend infrastructure.',
     responsibilities: [
       'Build developer-first interfaces using Next.js and React.',
       'Collaborate on edge API routes and modern rendering architectures.',
-      'Improve performance and Lighthouse metrics across product pages.'
+      'Improve performance and Lighthouse metrics across product pages.',
     ],
     requirements: [
       'Strong proficiency in React and TypeScript.',
       'Familiarity with serverless APIs and relational databases.',
-      'Passion for developer tools and UX details.'
+      'Passion for developer tools and UX details.',
     ],
-    postedAt: '2 days ago'
+    postedAt: '2026-12-06',
+    tags: ['Frontend', 'Full Stack', 'Developer Tools'],
+    source: 'mock',
+    applyUrl: 'https://vercel.com/careers',
   },
   {
     id: 'job-002',
     title: 'Frontend Developer',
     company: 'Linear',
-    location: 'San Francisco, CA (Remote)',
-    locationType: 'remote',
-    salaryRange: '$90,000 - $130,000',
+    location: 'San Francisco, CA',
+    workMode: 'remote',
+    employmentType: 'full-time',
+    salaryMin: 90000,
+    salaryMax: 130000,
+    currency: 'USD',
     experienceLevel: 'mid',
     requiredSkills: ['React', 'TypeScript', 'Tailwind CSS', 'Framer Motion', 'GraphQL'],
+    niceToHaveSkills: ['WebGL', 'Design Systems'],
     description: 'Craft high-performance, keyboard-first issue tracking software.',
     responsibilities: [
       'Develop fluid interactive UI components with micro-interactions.',
       'Optimize client-side rendering and state synchronization.',
-      'Work closely with designers on pixel-perfect details.'
+      'Work closely with designers on pixel-perfect details.',
     ],
     requirements: [
       '2+ years building web applications with modern React.',
       'Deep knowledge of CSS, animations, and accessibility.',
-      'Experience with TypeScript in large production codebases.'
+      'Experience with TypeScript in large production codebases.',
     ],
-    postedAt: '1 day ago'
+    postedAt: '2026-12-07',
+    tags: ['Frontend', 'UI/UX', 'SaaS'],
+    source: 'mock',
+    applyUrl: 'https://linear.app/careers',
   },
   {
     id: 'job-003',
     title: 'Associate Machine Learning Engineer',
     company: 'Cohere',
-    location: 'Toronto, ON (Hybrid)',
-    locationType: 'hybrid',
-    salaryRange: '$95,000 - $125,000',
+    location: 'Toronto, ON',
+    workMode: 'hybrid',
+    employmentType: 'full-time',
+    salaryMin: 95000,
+    salaryMax: 125000,
+    currency: 'USD',
     experienceLevel: 'junior',
     requiredSkills: ['Python', 'PyTorch', 'FastAPI', 'Docker', 'Machine Learning'],
-    description: 'Deploy cutting-edge foundation models and build enterprise NLP interfaces.',
+    niceToHaveSkills: ['Kubernetes', 'CUDA'],
+    description:
+      'Deploy cutting-edge foundation models and build enterprise NLP interfaces.',
     responsibilities: [
       'Integrate LLM endpoints into client-facing SDKs.',
       'Benchmark and evaluate model outputs for accuracy and latency.',
-      'Maintain automated data preprocessing pipelines.'
+      'Maintain automated data preprocessing pipelines.',
     ],
     requirements: [
       'Proficiency in Python and deep learning frameworks (PyTorch/TensorFlow).',
       'Understanding of Transformer architectures and LLM prompt engineering.',
-      'B.S. or M.S. in Computer Science or related technical field.'
+      'B.S. or M.S. in Computer Science or related technical field.',
     ],
-    postedAt: '3 days ago'
+    postedAt: '2026-12-05',
+    tags: ['AI/ML', 'NLP', 'Python'],
+    source: 'mock',
+    applyUrl: 'https://cohere.com/careers',
   },
   {
     id: 'job-004',
     title: 'Full Stack Web Developer',
     company: 'Notion',
-    location: 'New York, NY (Hybrid)',
-    locationType: 'hybrid',
-    salaryRange: '$100,000 - $140,000',
+    location: 'New York, NY',
+    workMode: 'hybrid',
+    employmentType: 'full-time',
+    salaryMin: 100000,
+    salaryMax: 140000,
+    currency: 'USD',
     experienceLevel: 'mid',
     requiredSkills: ['React', 'TypeScript', 'Node.js', 'PostgreSQL', 'Redis'],
-    description: 'Work on collaborative workspaces used by millions around the globe.',
+    niceToHaveSkills: ['CRDTs', 'Electron'],
+    description:
+      'Work on collaborative workspaces used by millions around the globe.',
     responsibilities: [
       'Develop collaborative block-based document editing tools.',
       'Scale real-time data sync protocols and caching layers.',
-      'Build seamless integrations with third-party SaaS services.'
+      'Build seamless integrations with third-party SaaS services.',
     ],
     requirements: [
       'Solid experience with Node.js and SQL data modeling.',
       'Comfortable with full-stack TypeScript architectures.',
-      'Experience with collaborative real-time UI is a plus.'
+      'Experience with collaborative real-time UI is a plus.',
     ],
-    postedAt: '4 days ago'
+    postedAt: '2026-12-04',
+    tags: ['Full Stack', 'Collaboration'],
+    source: 'mock',
+    applyUrl: 'https://notion.so/careers',
   },
   {
     id: 'job-005',
     title: 'AI Product Engineer',
     company: 'Perplexity AI',
-    location: 'San Francisco, CA (Onsite)',
-    locationType: 'onsite',
-    salaryRange: '$110,000 - $150,000',
+    location: 'San Francisco, CA',
+    workMode: 'onsite',
+    employmentType: 'full-time',
+    salaryMin: 110000,
+    salaryMax: 150000,
+    currency: 'USD',
     experienceLevel: 'junior',
     requiredSkills: ['Next.js', 'TypeScript', 'Python', 'Tailwind CSS', 'Vector DB'],
-    description: 'Bridge the gap between state-of-the-art AI search models and conversational UI.',
+    niceToHaveSkills: ['RAG', 'Streaming APIs'],
+    description:
+      'Bridge the gap between state-of-the-art AI search models and conversational UI.',
     responsibilities: [
       'Build real-time streaming answer engines and citations interfaces.',
       'Optimize latency for multi-modal generation queries.',
-      'Implement structured LLM response parsers and fallback systems.'
+      'Implement structured LLM response parsers and fallback systems.',
     ],
     requirements: [
       'Experience with Next.js App Router and streaming HTTP responses.',
       'Understanding of vector search (Pinecone, pgvector, or Milvus).',
-      'High product taste and fast execution capability.'
+      'High product taste and fast execution capability.',
     ],
-    postedAt: 'Just now'
-  }
-];
-
-export const MOCK_SAVED_JOBS: SavedJob[] = [
-  {
-    ...MOCK_JOBS[0],
-    status: 'NOT_APPLIED',
-    readinessScore: 78,
-    savedAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
+    postedAt: '2026-12-08',
+    tags: ['AI', 'Product', 'Next.js'],
+    source: 'mock',
+    applyUrl: 'https://perplexity.ai/hub/careers',
   },
   {
-    ...MOCK_JOBS[1],
-    status: 'INTERVIEWING',
-    readinessScore: 85,
-    savedAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  }
+    id: 'job-006',
+    title: 'Software Engineering Intern (Frontend)',
+    company: 'Figma',
+    location: 'San Francisco, CA',
+    workMode: 'hybrid',
+    employmentType: 'internship',
+    salaryMin: 55000,
+    salaryMax: 75000,
+    currency: 'USD',
+    experienceLevel: 'intern',
+    requiredSkills: ['JavaScript', 'React', 'TypeScript', 'HTML', 'CSS'],
+    niceToHaveSkills: ['Canvas API', 'WebAssembly'],
+    description:
+      'Join our core editor team for a 12-week summer internship building collaborative design tools.',
+    requirements: [
+      'Currently pursuing a B.S. or M.S. in Computer Science.',
+      'Strong grasp of JavaScript, React, and browser rendering.',
+    ],
+    postedAt: '2026-12-07',
+    tags: ['Internship', 'Frontend', 'Design Tools'],
+    source: 'mock',
+  },
+  {
+    id: 'job-007',
+    title: 'Backend Engineer (Node.js & PostgreSQL)',
+    company: 'Supabase',
+    location: 'Remote (Global)',
+    workMode: 'remote',
+    employmentType: 'full-time',
+    salaryMin: 115000,
+    salaryMax: 160000,
+    currency: 'USD',
+    experienceLevel: 'mid',
+    requiredSkills: ['TypeScript', 'Node.js', 'PostgreSQL', 'Docker', 'REST APIs'],
+    niceToHaveSkills: ['Deno', 'Row Level Security'],
+    description:
+      'Build open-source Postgres developer tooling and scalable auth/storage APIs.',
+    requirements: [
+      '3+ years building production APIs with TypeScript and PostgreSQL.',
+      'Strong understanding of SQL performance and database security.',
+    ],
+    postedAt: '2026-12-06',
+    tags: ['Backend', 'Open Source', 'Databases'],
+    source: 'mock',
+  },
+  {
+    id: 'job-008',
+    title: 'Senior DevOps & Platform Engineer',
+    company: 'Datadog',
+    location: 'New York, NY',
+    workMode: 'hybrid',
+    employmentType: 'full-time',
+    salaryMin: 155000,
+    salaryMax: 205000,
+    currency: 'USD',
+    experienceLevel: 'senior',
+    requiredSkills: ['Kubernetes', 'AWS', 'Terraform', 'Docker', 'Go', 'Linux'],
+    niceToHaveSkills: ['Prometheus', 'Kafka'],
+    description:
+      'Architect multi-region observability infrastructure ingesting trillions of metrics daily.',
+    requirements: [
+      '5+ years operating large-scale Kubernetes clusters in AWS or GCP.',
+      'Expertise in Terraform and production incident automation.',
+    ],
+    postedAt: '2026-12-05',
+    tags: ['DevOps', 'Cloud', 'Kubernetes'],
+    source: 'mock',
+  },
+  {
+    id: 'job-009',
+    title: 'Data Scientist – Growth & Experimentation',
+    company: 'Spotify',
+    location: 'London, UK',
+    workMode: 'hybrid',
+    employmentType: 'full-time',
+    salaryMin: 95000,
+    salaryMax: 130000,
+    currency: 'USD',
+    experienceLevel: 'mid',
+    requiredSkills: ['Python', 'SQL', 'Pandas', 'Statistics', 'A/B Testing'],
+    niceToHaveSkills: ['BigQuery', 'dbt'],
+    description:
+      'Partner with product squads to design experiments and model listener retention.',
+    requirements: [
+      'Strong SQL and Python statistical modeling skills.',
+      'Proven experience designing and interpreting A/B tests.',
+    ],
+    postedAt: '2026-12-03',
+    tags: ['Data Science', 'Analytics', 'Product'],
+    source: 'mock',
+  },
+  {
+    id: 'job-010',
+    title: 'Senior Product Designer',
+    company: 'Stripe',
+    location: 'Seattle, WA',
+    workMode: 'hybrid',
+    employmentType: 'full-time',
+    salaryMin: 150000,
+    salaryMax: 195000,
+    currency: 'USD',
+    experienceLevel: 'senior',
+    requiredSkills: ['Figma', 'Design Systems', 'User Research', 'Prototyping', 'Accessibility'],
+    niceToHaveSkills: ['HTML', 'CSS'],
+    description:
+      'Design intuitive financial checkout and billing experiences for global internet businesses.',
+    requirements: [
+      '5+ years designing complex B2B or fintech web products.',
+      'Portfolio demonstrating systems thinking and craft.',
+    ],
+    postedAt: '2026-12-06',
+    tags: ['Design', 'Fintech', 'UX'],
+    source: 'mock',
+  },
+  {
+    id: 'job-011',
+    title: 'Associate Product Manager',
+    company: 'Atlassian',
+    location: 'Austin, TX',
+    workMode: 'remote',
+    employmentType: 'full-time',
+    salaryMin: 95000,
+    salaryMax: 125000,
+    currency: 'USD',
+    experienceLevel: 'entry',
+    requiredSkills: ['Product Strategy', 'SQL', 'User Research', 'Agile', 'Roadmapping'],
+    niceToHaveSkills: ['Jira', 'Figma'],
+    description:
+      'Drive roadmap execution for developer collaboration workflows in Jira and Confluence.',
+    requirements: [
+      '0–2 years in product management or technical consulting.',
+      'Strong analytical and stakeholder communication skills.',
+    ],
+    postedAt: '2026-12-04',
+    tags: ['Product', 'SaaS', 'Entry Level'],
+    source: 'mock',
+  },
+  {
+    id: 'job-012',
+    title: 'MLOps Engineer',
+    company: 'Hugging Face',
+    location: 'Remote (Europe / US)',
+    workMode: 'remote',
+    employmentType: 'full-time',
+    salaryMin: 125000,
+    salaryMax: 170000,
+    currency: 'USD',
+    experienceLevel: 'mid',
+    requiredSkills: ['Python', 'Docker', 'Kubernetes', 'PyTorch', 'CI/CD'],
+    niceToHaveSkills: ['Transformers', 'Triton'],
+    description:
+      'Scale open-source model inference endpoints and automated evaluation pipelines.',
+    requirements: [
+      'Experience serving ML models in production containers.',
+      'Fluency with Python, Docker, and GPU orchestration.',
+    ],
+    postedAt: '2026-12-07',
+    tags: ['MLOps', 'AI', 'Infrastructure'],
+    source: 'mock',
+  },
+  {
+    id: 'job-013',
+    title: 'Entry-Level Software Engineer',
+    company: 'Cloudflare',
+    location: 'Austin, TX',
+    workMode: 'hybrid',
+    employmentType: 'full-time',
+    salaryMin: 92000,
+    salaryMax: 118000,
+    currency: 'USD',
+    experienceLevel: 'entry',
+    requiredSkills: ['JavaScript', 'TypeScript', 'Go', 'Git', 'HTTP'],
+    niceToHaveSkills: ['Rust', 'Workers'],
+    description:
+      'Build edge computing services and developer dashboards running across 300+ cities.',
+    requirements: [
+      'CS degree or equivalent project portfolio.',
+      'Comfort with networking fundamentals and modern TypeScript or Go.',
+    ],
+    postedAt: '2026-12-08',
+    tags: ['Backend', 'Edge', 'Entry Level'],
+    source: 'mock',
+  },
+  {
+    id: 'job-014',
+    title: 'Data Engineer',
+    company: 'Snowflake',
+    location: 'Bellevue, WA',
+    workMode: 'onsite',
+    employmentType: 'full-time',
+    salaryMin: 130000,
+    salaryMax: 175000,
+    currency: 'USD',
+    experienceLevel: 'mid',
+    requiredSkills: ['Python', 'SQL', 'Apache Spark', 'Airflow', 'AWS'],
+    niceToHaveSkills: ['dbt', 'Terraform'],
+    description:
+      'Build reliable batch and streaming ETL pipelines powering enterprise telemetry.',
+    requirements: [
+      '3+ years building data warehouses and distributed ETL pipelines.',
+      'Deep expertise in SQL optimization and Python.',
+    ],
+    postedAt: '2026-12-02',
+    tags: ['Data Engineering', 'Cloud', 'SQL'],
+    source: 'mock',
+  },
+  {
+    id: 'job-015',
+    title: 'UI/UX Design Intern',
+    company: 'Canva',
+    location: 'Sydney, AU',
+    workMode: 'hybrid',
+    employmentType: 'internship',
+    salaryMin: 48000,
+    salaryMax: 65000,
+    currency: 'USD',
+    experienceLevel: 'intern',
+    requiredSkills: ['Figma', 'Prototyping', 'UI Design', 'Typography'],
+    niceToHaveSkills: ['Motion Design', 'HTML'],
+    description:
+      'Collaborate with product designers on template discovery and mobile creation tools.',
+    requirements: [
+      'Portfolio showcasing web or mobile UI case studies.',
+      'Proficiency with Figma components and auto-layout.',
+    ],
+    postedAt: '2026-12-05',
+    tags: ['Design', 'Internship', 'UI/UX'],
+    source: 'mock',
+  },
+  {
+    id: 'job-016',
+    title: 'Senior Frontend Architect',
+    company: 'Shopify',
+    location: 'Remote (North America)',
+    workMode: 'remote',
+    employmentType: 'full-time',
+    salaryMin: 165000,
+    salaryMax: 215000,
+    currency: 'USD',
+    experienceLevel: 'senior',
+    requiredSkills: ['React', 'TypeScript', 'GraphQL', 'Next.js', 'Web Performance'],
+    niceToHaveSkills: ['Remix', 'Microfrontends'],
+    description:
+      'Lead frontend architecture for merchant storefronts handling Black Friday scale.',
+    requirements: [
+      '6+ years shipping high-traffic React applications.',
+      'Track record improving Core Web Vitals and developer experience.',
+    ],
+    postedAt: '2026-12-06',
+    tags: ['Frontend', 'Architecture', 'E-commerce'],
+    source: 'mock',
+  },
+  {
+    id: 'job-017',
+    title: 'AI/ML Research Engineer',
+    company: 'Mistral AI',
+    location: 'Paris, FR',
+    workMode: 'onsite',
+    employmentType: 'full-time',
+    salaryMin: 120000,
+    salaryMax: 180000,
+    currency: 'EUR',
+    experienceLevel: 'mid',
+    requiredSkills: ['Python', 'PyTorch', 'CUDA', 'Distributed Training', 'Machine Learning'],
+    niceToHaveSkills: ['C++', 'vLLM'],
+    description:
+      'Train and optimize open-weights large language models for reasoning and code.',
+    requirements: [
+      'Hands-on experience pretraining or fine-tuning transformer LLMs.',
+      'Strong PyTorch and multi-GPU profiling skills.',
+    ],
+    postedAt: '2026-12-07',
+    tags: ['AI/ML', 'LLM', 'Research'],
+    source: 'mock',
+  },
+  {
+    id: 'job-018',
+    title: 'Junior Cloud & DevOps Engineer',
+    company: 'DigitalOcean',
+    location: 'Remote',
+    workMode: 'remote',
+    employmentType: 'full-time',
+    salaryMin: 80000,
+    salaryMax: 105000,
+    currency: 'USD',
+    experienceLevel: 'junior',
+    requiredSkills: ['Linux', 'Docker', 'Git', 'Python', 'CI/CD', 'AWS'],
+    niceToHaveSkills: ['Terraform', 'Ansible'],
+    description:
+      'Automate cloud provisioning workflows and support developer deployment pipelines.',
+    requirements: [
+      '1–2 years working with Linux containers and CI/CD pipelines.',
+      'Scripting fluency in Python or Bash.',
+    ],
+    postedAt: '2026-12-03',
+    tags: ['DevOps', 'Cloud', 'Junior'],
+    source: 'mock',
+  },
+  {
+    id: 'job-019',
+    title: 'Full Stack Developer (React + Python)',
+    company: 'PostHog',
+    location: 'Remote (Europe)',
+    workMode: 'remote',
+    employmentType: 'full-time',
+    salaryMin: 110000,
+    salaryMax: 155000,
+    currency: 'USD',
+    experienceLevel: 'mid',
+    requiredSkills: ['React', 'TypeScript', 'Python', 'PostgreSQL', 'Tailwind CSS'],
+    niceToHaveSkills: ['ClickHouse', 'Django'],
+    description:
+      'Ship open-source product analytics, session replay, and feature flags.',
+    requirements: [
+      'Strong product engineering mindset across React and Python.',
+      'Comfortable owning features from schema to UI.',
+    ],
+    postedAt: '2026-12-08',
+    tags: ['Full Stack', 'Analytics', 'Open Source'],
+    source: 'mock',
+  },
+  {
+    id: 'job-020',
+    title: 'Product Manager – AI Workflows',
+    company: 'Airtable',
+    location: 'San Francisco, CA',
+    workMode: 'hybrid',
+    employmentType: 'full-time',
+    salaryMin: 145000,
+    salaryMax: 190000,
+    currency: 'USD',
+    experienceLevel: 'senior',
+    requiredSkills: ['Product Strategy', 'AI Products', 'User Research', 'SQL', 'Roadmapping'],
+    niceToHaveSkills: ['Prompt Engineering', 'Enterprise SaaS'],
+    description:
+      'Define the next generation of AI-assisted enterprise no-code workflows.',
+    requirements: [
+      '4+ years as a PM on SaaS or developer platforms.',
+      'Experience shipping LLM-powered features to production.',
+    ],
+    postedAt: '2026-12-04',
+    tags: ['Product', 'AI', 'Senior'],
+    source: 'mock',
+  },
+  {
+    id: 'job-021',
+    title: 'Data Analyst',
+    company: 'Wise',
+    location: 'London, UK',
+    workMode: 'hybrid',
+    employmentType: 'full-time',
+    salaryMin: 68000,
+    salaryMax: 90000,
+    currency: 'GBP',
+    experienceLevel: 'junior',
+    requiredSkills: ['SQL', 'Python', 'Tableau', 'Excel', 'Statistics'],
+    niceToHaveSkills: ['Looker', 'dbt'],
+    description:
+      'Uncover insights across international payments and customer onboarding funnels.',
+    requirements: [
+      '1+ year analyzing large datasets with SQL and Python.',
+      'Clear data storytelling and dashboarding skills.',
+    ],
+    postedAt: '2026-12-05',
+    tags: ['Data', 'Fintech', 'Analytics'],
+    source: 'mock',
+  },
+  {
+    id: 'job-022',
+    title: 'Go Backend Engineer',
+    company: 'Grafana Labs',
+    location: 'Remote',
+    workMode: 'remote',
+    employmentType: 'full-time',
+    salaryMin: 130000,
+    salaryMax: 175000,
+    currency: 'USD',
+    experienceLevel: 'senior',
+    requiredSkills: ['Go', 'Kubernetes', 'Docker', 'Prometheus', 'Distributed Systems'],
+    niceToHaveSkills: ['gRPC', 'ClickHouse'],
+    description:
+      'Build high-throughput distributed logging and tracing backends in Go.',
+    requirements: [
+      '4+ years writing concurrent Go services.',
+      'Deep familiarity with observability and Kubernetes.',
+    ],
+    postedAt: '2026-12-06',
+    tags: ['Backend', 'Go', 'Observability'],
+    source: 'mock',
+  },
+  {
+    id: 'job-023',
+    title: 'React Native Mobile Developer',
+    company: 'Expo',
+    location: 'Remote',
+    workMode: 'remote',
+    employmentType: 'full-time',
+    salaryMin: 115000,
+    salaryMax: 155000,
+    currency: 'USD',
+    experienceLevel: 'mid',
+    requiredSkills: ['React', 'React Native', 'TypeScript', 'JavaScript', 'Git'],
+    niceToHaveSkills: ['Swift', 'Kotlin'],
+    description:
+      'Empower millions of mobile developers with smoother universal React workflows.',
+    requirements: [
+      '2+ years shipping iOS/Android apps with React Native.',
+      'Strong TypeScript and native bridge debugging skills.',
+    ],
+    postedAt: '2026-12-07',
+    tags: ['Mobile', 'React Native', 'Developer Tools'],
+    source: 'mock',
+  },
+  {
+    id: 'job-024',
+    title: 'Site Reliability Engineer (SRE)',
+    company: 'GitLab',
+    location: 'Remote',
+    workMode: 'remote',
+    employmentType: 'full-time',
+    salaryMin: 135000,
+    salaryMax: 180000,
+    currency: 'USD',
+    experienceLevel: 'senior',
+    requiredSkills: ['Kubernetes', 'Terraform', 'Linux', 'GCP', 'Go', 'CI/CD'],
+    niceToHaveSkills: ['PostgreSQL', 'Ruby'],
+    description:
+      'Keep GitLab.com fast, resilient, and continuously deployed at global scale.',
+    requirements: [
+      '4+ years in SRE or production infrastructure engineering.',
+      'Strong automation mindset using Terraform and Go/Python.',
+    ],
+    postedAt: '2026-12-01',
+    tags: ['SRE', 'DevOps', 'Remote'],
+    source: 'mock',
+  },
+  {
+    id: 'job-025',
+    title: 'Design Engineer',
+    company: 'Raycast',
+    location: 'London, UK',
+    workMode: 'remote',
+    employmentType: 'full-time',
+    salaryMin: 105000,
+    salaryMax: 145000,
+    currency: 'USD',
+    experienceLevel: 'mid',
+    requiredSkills: ['React', 'TypeScript', 'CSS', 'Figma', 'Tailwind CSS', 'Framer Motion'],
+    niceToHaveSkills: ['Swift', 'WebGL'],
+    description:
+      'Blend visual craft and frontend engineering to build delightful productivity tools.',
+    requirements: [
+      'Strong portfolio of interactive web experiences and UI animations.',
+      'Fluency across Figma, TypeScript, React, and modern CSS.',
+    ],
+    postedAt: '2026-12-08',
+    tags: ['Design', 'Frontend', 'Craft'],
+    source: 'mock',
+  },
+  {
+    id: 'job-026',
+    title: 'Data & ML Intern',
+    company: 'Scale AI',
+    location: 'San Francisco, CA',
+    workMode: 'onsite',
+    employmentType: 'internship',
+    salaryMin: 60000,
+    salaryMax: 80000,
+    currency: 'USD',
+    experienceLevel: 'intern',
+    requiredSkills: ['Python', 'PyTorch', 'SQL', 'Pandas', 'Machine Learning'],
+    niceToHaveSkills: ['LLMs', 'FastAPI'],
+    description:
+      'Build automated data quality benchmarks and model evaluation pipelines.',
+    requirements: [
+      'Pursuing degree in CS, Data Science, or Applied Math.',
+      'Hands-on Python and ML coursework or personal projects.',
+    ],
+    postedAt: '2026-12-06',
+    tags: ['Internship', 'AI/ML', 'Data'],
+    source: 'mock',
+  },
+  {
+    id: 'job-027',
+    title: 'Lead Full Stack Engineer',
+    company: 'Retool',
+    location: 'San Francisco, CA',
+    workMode: 'hybrid',
+    employmentType: 'full-time',
+    salaryMin: 175000,
+    salaryMax: 230000,
+    currency: 'USD',
+    experienceLevel: 'lead',
+    requiredSkills: ['React', 'TypeScript', 'Node.js', 'PostgreSQL', 'Docker', 'AWS'],
+    niceToHaveSkills: ['Kubernetes', 'GraphQL'],
+    description:
+      'Lead a squad building internal software creation canvases for enterprise teams.',
+    requirements: [
+      '7+ years full-stack engineering with mentorship experience.',
+      'Deep expertise in React state architecture and backend scalability.',
+    ],
+    postedAt: '2026-12-02',
+    tags: ['Lead', 'Full Stack', 'Enterprise'],
+    source: 'mock',
+  },
+  {
+    id: 'job-028',
+    title: 'Junior Frontend Engineer',
+    company: 'Dub',
+    location: 'Remote',
+    workMode: 'remote',
+    employmentType: 'full-time',
+    salaryMin: 75000,
+    salaryMax: 105000,
+    currency: 'USD',
+    experienceLevel: 'junior',
+    requiredSkills: ['Next.js', 'React', 'TypeScript', 'Tailwind CSS', 'Git'],
+    niceToHaveSkills: ['Prisma', 'Tinybird'],
+    description:
+      'Build fast link attribution dashboards and modern marketing analytics UIs.',
+    requirements: [
+      '1+ year with React, Next.js App Router, and Tailwind CSS.',
+      'Eye for clean typography, spacing, and responsive layouts.',
+    ],
+    postedAt: '2026-12-08',
+    tags: ['Frontend', 'Next.js', 'Startup'],
+    source: 'mock',
+  },
+  {
+    id: 'job-029',
+    title: 'Backend Python Engineer (FastAPI)',
+    company: 'Modal',
+    location: 'New York, NY',
+    workMode: 'onsite',
+    employmentType: 'full-time',
+    salaryMin: 140000,
+    salaryMax: 185000,
+    currency: 'USD',
+    experienceLevel: 'mid',
+    requiredSkills: ['Python', 'FastAPI', 'Docker', 'PostgreSQL', 'Linux'],
+    niceToHaveSkills: ['Rust', 'gRPC'],
+    description:
+      'Build serverless cloud compute infrastructure tailored for AI and data workloads.',
+    requirements: [
+      '3+ years writing high-performance Python services.',
+      'Strong systems knowledge around containers and scheduling.',
+    ],
+    postedAt: '2026-12-05',
+    tags: ['Backend', 'Python', 'Cloud'],
+    source: 'mock',
+  },
+  {
+    id: 'job-030',
+    title: 'UX Researcher',
+    company: 'Miro',
+    location: 'Amsterdam, NL',
+    workMode: 'hybrid',
+    employmentType: 'full-time',
+    salaryMin: 78000,
+    salaryMax: 105000,
+    currency: 'EUR',
+    experienceLevel: 'mid',
+    requiredSkills: ['User Research', 'Usability Testing', 'Figma', 'Product Strategy'],
+    niceToHaveSkills: ['SQL', 'Survey Design'],
+    description:
+      'Conduct generative and evaluative research for visual collaboration teams.',
+    requirements: [
+      '2+ years running qualitative interviews and usability studies.',
+      'Ability to synthesize insights into actionable product bets.',
+    ],
+    postedAt: '2026-12-03',
+    tags: ['Design', 'Research', 'UX'],
+    source: 'mock',
+  },
+  {
+    id: 'job-031',
+    title: 'Contract DevOps Consultant',
+    company: 'HashiCorp',
+    location: 'Remote',
+    workMode: 'remote',
+    employmentType: 'contract',
+    salaryMin: 120000,
+    salaryMax: 160000,
+    currency: 'USD',
+    experienceLevel: 'senior',
+    requiredSkills: ['Terraform', 'AWS', 'Kubernetes', 'Docker', 'CI/CD'],
+    niceToHaveSkills: ['Vault', 'Consul'],
+    description:
+      'Guide enterprise platform teams adopting infrastructure-as-code and zero-trust workflows.',
+    requirements: [
+      'Deep expertise with Terraform modules and multi-cloud networking.',
+      'Strong consulting and architecture documentation skills.',
+    ],
+    postedAt: '2026-12-04',
+    tags: ['DevOps', 'Contract', 'Terraform'],
+    source: 'mock',
+  },
+  {
+    id: 'job-032',
+    title: 'Junior AI Application Engineer',
+    company: 'LangChain',
+    location: 'San Francisco, CA',
+    workMode: 'hybrid',
+    employmentType: 'full-time',
+    salaryMin: 105000,
+    salaryMax: 140000,
+    currency: 'USD',
+    experienceLevel: 'junior',
+    requiredSkills: ['Python', 'TypeScript', 'React', 'Next.js', 'FastAPI'],
+    niceToHaveSkills: ['LLM Agents', 'PostgreSQL'],
+    description:
+      'Build agent observability interfaces and developer tooling for LLM applications.',
+    requirements: [
+      'Experience building full-stack apps with TypeScript and Python.',
+      'Curiosity around agent workflows, evaluations, and UX.',
+    ],
+    postedAt: '2026-12-08',
+    tags: ['AI', 'Full Stack', 'Agents'],
+    source: 'mock',
+  },
 ];
 
-export const MOCK_ANALYSIS: SkillGapAnalysis = {
-  missingSkills: [
-    { missingSkill: 'TypeScript', frequency: 9, relatedJobs: ['Vercel', 'Linear', 'Notion'] },
-    { missingSkill: 'PostgreSQL', frequency: 7, relatedJobs: ['Vercel', 'Notion'] },
-    { missingSkill: 'Next.js', frequency: 6, relatedJobs: ['Vercel', 'Perplexity AI'] },
-    { missingSkill: 'Docker', frequency: 4, relatedJobs: ['Cohere'] }
-  ],
-  projects: [
+const SEED_MATCHES: Match[] = [
+  {
+    id: 'match-001',
+    job: SEED_JOBS[0],
+    score: 82,
+    status: 'matched',
+    matchedAt: '2026-12-07T10:00:00.000Z',
+  },
+  {
+    id: 'match-002',
+    job: SEED_JOBS[1],
+    score: 79,
+    status: 'interview',
+    matchedAt: '2026-12-06T15:30:00.000Z',
+  },
+  {
+    id: 'match-003',
+    job: SEED_JOBS[27],
+    score: 88,
+    status: 'applied',
+    matchedAt: '2026-12-05T09:15:00.000Z',
+  },
+  {
+    id: 'match-004',
+    job: SEED_JOBS[31],
+    score: 84,
+    status: 'offer',
+    matchedAt: '2026-12-04T14:20:00.000Z',
+  },
+];
+
+const SEED_SAVED_JOBS: SavedJob[] = [
+  {
+    id: 'saved-001',
+    job: SEED_JOBS[2],
+    savedAt: '2026-12-07T12:00:00.000Z',
+    notes: 'Great ML + FastAPI stack match.',
+  },
+  {
+    id: 'saved-002',
+    job: SEED_JOBS[4],
+    savedAt: '2026-12-06T18:45:00.000Z',
+    notes: 'Revisit after building RAG project.',
+  },
+  {
+    id: 'saved-003',
+    job: SEED_JOBS[18],
+    savedAt: '2026-12-05T11:20:00.000Z',
+  },
+  {
+    id: 'saved-004',
+    job: SEED_JOBS[5],
+    savedAt: '2026-12-04T08:10:00.000Z',
+  },
+];
+
+const SEED_READINESS: ReadinessReport = {
+  overallScore: 78,
+  categoryScores: {
+    skills: 76,
+    experience: 70,
+    profileCompleteness: 85,
+    resumeStrength: 80,
+    interviewReadiness: 75,
+  },
+  strengths: ['React', 'JavaScript', 'Python', 'Tailwind CSS', 'Git'],
+  gaps: [
     {
-      id: 'proj-1',
-      title: 'Real-Time Markdown Collaboration Workspace',
-      description: 'Build a document editor using Next.js, PostgreSQL with Supabase RLS, and TypeScript.',
-      techStack: ['Next.js', 'TypeScript', 'PostgreSQL', 'Tailwind CSS'],
-      estimatedWeeks: 3,
-      difficulty: 'intermediate'
+      skill: 'TypeScript',
+      frequency: 14,
+      relatedJobs: ['Vercel', 'Linear', 'Notion', 'Dub'],
     },
     {
-      id: 'proj-2',
-      title: 'AI-Powered Search & RAG Knowledgebase',
-      description: 'Implement a semantic retrieval tool indexing documentation using Python and pgvector.',
-      techStack: ['Python', 'FastAPI', 'pgvector', 'Next.js'],
-      estimatedWeeks: 4,
-      difficulty: 'advanced'
-    }
-  ],
-  certifications: [
-    {
-      id: 'cert-1',
-      name: 'Meta Front-End Developer Professional Certificate',
-      provider: 'Coursera / Meta',
-      url: 'https://coursera.org',
-      estimatedWeeks: 6,
-      relevantSkills: ['React', 'JavaScript', 'Version Control', 'UI/UX']
+      skill: 'PostgreSQL',
+      frequency: 9,
+      relatedJobs: ['Vercel', 'Notion', 'Supabase', 'PostHog'],
     },
     {
-      id: 'cert-2',
-      name: 'AWS Certified Cloud Practitioner',
-      provider: 'Amazon Web Services',
-      url: 'https://aws.amazon.com/certification/',
-      estimatedWeeks: 4,
-      relevantSkills: ['Cloud Computing', 'Database Architecture', 'Security']
-    }
-  ]
+      skill: 'Next.js',
+      frequency: 8,
+      relatedJobs: ['Vercel', 'Perplexity AI', 'Dub', 'LangChain'],
+    },
+    {
+      skill: 'Docker',
+      frequency: 6,
+      relatedJobs: ['Cohere', 'Supabase', 'Hugging Face'],
+    },
+  ],
 };
 
-export const MOCK_ROADMAP_ITEMS: RoadmapItem[] = [
+const SEED_ROADMAP_STEPS: RoadmapStep[] = [
   {
     id: 'rdm-1',
     title: 'Master TypeScript Generics & Strict Mode',
-    description: 'Learn advanced typing, utility types, and complete 25 TypeHero challenges.',
-    type: 'skill',
-    completed: true,
-    dueDay: 30,
-    position: 0,
-    createdAt: new Date().toISOString(),
+    description:
+      'Learn advanced typing, utility types, and complete 25 TypeHero challenges.',
+    category: 'skills',
+    status: 'done',
+    estimatedWeeks: 2,
+    resources: [{ label: 'TypeHero', url: 'https://typehero.dev' }],
+    relatedSkill: 'TypeScript',
+    sortOrder: 0,
+    createdAt: '2026-12-01T10:00:00.000Z',
     proof: {
       itemId: 'rdm-1',
-      githubUrl: 'https://github.com/example/ts-drills'
-    }
+      githubUrl: 'https://github.com/example/ts-drills',
+    },
   },
   {
     id: 'rdm-2',
     title: 'Build Full-Stack Next.js 14 Production SaaS',
-    description: 'Implement App Router, Server Actions, and Supabase RLS database integration.',
-    type: 'project',
-    completed: false,
-    dueDay: 30,
-    position: 1,
-    createdAt: new Date().toISOString()
+    description:
+      'Implement App Router, Server Actions, and PostgreSQL integration with Row Level Security.',
+    category: 'project',
+    status: 'in-progress',
+    estimatedWeeks: 3,
+    resources: [{ label: 'Next.js Docs', url: 'https://nextjs.org/docs' }],
+    relatedSkill: 'Next.js',
+    sortOrder: 1,
+    createdAt: '2026-12-01T10:05:00.000Z',
   },
   {
     id: 'rdm-3',
-    title: 'Complete Meta Front-End Developer Certificate',
-    description: 'Pass all 9 modules and final capstone project.',
-    type: 'cert',
-    completed: false,
-    dueDay: 60,
-    position: 0,
-    createdAt: new Date().toISOString()
+    title: 'Design Relational Schemas & Indexes in PostgreSQL',
+    description:
+      'Practice joins, JSONB queries, GIN indexes, and query execution plans.',
+    category: 'skills',
+    status: 'todo',
+    estimatedWeeks: 2,
+    resources: [
+      { label: 'PostgreSQL Tutorial', url: 'https://www.postgresqltutorial.com' },
+    ],
+    relatedSkill: 'PostgreSQL',
+    sortOrder: 2,
+    createdAt: '2026-12-01T10:10:00.000Z',
   },
   {
     id: 'rdm-4',
-    title: 'Deploy Production Vector DB with FastAPI',
-    description: 'Containerize and host on cloud infrastructure.',
-    type: 'project',
-    completed: false,
-    dueDay: 90,
-    position: 0,
-    createdAt: new Date().toISOString()
-  }
+    title: 'Containerize a FastAPI + React App with Docker',
+    description:
+      'Write multi-stage Dockerfiles and compose local Postgres + API services.',
+    category: 'project',
+    status: 'todo',
+    estimatedWeeks: 2,
+    resources: [{ label: 'Docker Docs', url: 'https://docs.docker.com' }],
+    relatedSkill: 'Docker',
+    sortOrder: 3,
+    createdAt: '2026-12-01T10:15:00.000Z',
+  },
+  {
+    id: 'rdm-5',
+    title: 'Ship an AI RAG Search Portfolio Case Study',
+    description:
+      'Build semantic document search with vector embeddings and streaming UI.',
+    category: 'portfolio',
+    status: 'todo',
+    estimatedWeeks: 4,
+    resources: [{ label: 'Google AI Studio', url: 'https://aistudio.google.com' }],
+    relatedSkill: 'Vector DB',
+    sortOrder: 4,
+    createdAt: '2026-12-01T10:20:00.000Z',
+  },
+  {
+    id: 'rdm-6',
+    title: 'Complete Meta Front-End Developer Certificate',
+    description: 'Pass all 9 modules and final React capstone project.',
+    category: 'certification',
+    status: 'todo',
+    estimatedWeeks: 6,
+    resources: [{ label: 'Coursera', url: 'https://coursera.org' }],
+    relatedSkill: 'React',
+    sortOrder: 5,
+    createdAt: '2026-12-01T10:25:00.000Z',
+  },
+  {
+    id: 'rdm-7',
+    title: 'Practice 20 Frontend & React Machine Coding Prompts',
+    description:
+      'Build accessible modals, debounced search, and virtualized lists under 45 minutes.',
+    category: 'interview',
+    status: 'todo',
+    estimatedWeeks: 3,
+    resources: [{ label: 'GreatFrontEnd', url: 'https://www.greatfrontend.com' }],
+    relatedSkill: 'React',
+    sortOrder: 6,
+    createdAt: '2026-12-01T10:30:00.000Z',
+  },
+  {
+    id: 'rdm-8',
+    title: 'AWS Certified Cloud Practitioner Prep',
+    description:
+      'Learn IAM, S3, EC2, RDS, and serverless fundamentals for cloud interviews.',
+    category: 'certification',
+    status: 'todo',
+    estimatedWeeks: 5,
+    resources: [
+      { label: 'AWS Certification', url: 'https://aws.amazon.com/certification/' },
+    ],
+    relatedSkill: 'AWS',
+    sortOrder: 7,
+    createdAt: '2026-12-01T10:35:00.000Z',
+  },
+  {
+    id: 'rdm-9',
+    title: 'Write Unit & E2E Tests with Vitest and Playwright',
+    description:
+      'Add automated test coverage for core match scoring and swipe flows.',
+    category: 'skills',
+    status: 'todo',
+    estimatedWeeks: 2,
+    resources: [{ label: 'Playwright Docs', url: 'https://playwright.dev' }],
+    relatedSkill: 'TypeScript',
+    sortOrder: 8,
+    createdAt: '2026-12-01T10:40:00.000Z',
+  },
+  {
+    id: 'rdm-10',
+    title: 'Run 4 System Design & Behavioral Mock Interviews',
+    description:
+      'Practice STAR stories and full-stack architecture tradeoffs aloud.',
+    category: 'interview',
+    status: 'todo',
+    estimatedWeeks: 7,
+    resources: [
+      { label: 'System Design Primer', url: 'https://github.com/donnemartin/system-design-primer' },
+    ],
+    relatedSkill: 'System Design',
+    sortOrder: 9,
+    createdAt: '2026-12-01T10:45:00.000Z',
+  },
 ];
+
+export function getJobs(): Job[] {
+  return SEED_JOBS.map((job) => ({ ...job }));
+}
+
+export function getJobById(id: string): Job | undefined {
+  const found = SEED_JOBS.find((job) => job.id === id);
+  return found ? { ...found } : undefined;
+}
+
+export function getProfile(profileId?: string): UserProfile {
+  const found = profileId
+    ? SEED_PROFILES.find((p) => p.id === profileId)
+    : SEED_PROFILES[0];
+  return structuredClone(found ?? SEED_PROFILES[0]);
+}
+
+export function getDemoProfiles(): UserProfile[] {
+  return SEED_PROFILES.map((p) => structuredClone(p));
+}
+
+export function getMatches(): Match[] {
+  return SEED_MATCHES.map((m) => structuredClone(m));
+}
+
+export function getSavedJobs(): SavedJob[] {
+  return SEED_SAVED_JOBS.map((s) => structuredClone(s));
+}
+
+export function getRoadmap(): RoadmapStep[] {
+  return SEED_ROADMAP_STEPS.map((step) => structuredClone(step));
+}
+
+export function getReadiness(): ReadinessReport {
+  return structuredClone(SEED_READINESS);
+}
